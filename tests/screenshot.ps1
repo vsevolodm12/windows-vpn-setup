@@ -20,7 +20,7 @@ public class ConsoleCapture {
 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.flavor=offline' -o Menu.exe .
 if ($LASTEXITCODE) {throw 'Build failed'}
 python -c "import zipfile; f=zipfile.ZipFile('Menu.exe','a'); f.comment=b'Windows-VPN-Setup/1'; f.writestr('Profiles.dat',bytes(64)); f.close()"
-$p = Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList "$PWD\Menu.exe" -WindowStyle Normal -PassThru
+$p = Start-Process -FilePath "$PWD\Menu.exe" -WindowStyle Normal -PassThru
 try {
     Start-Sleep 3
     $p.Refresh()
@@ -39,6 +39,7 @@ try {
     Start-Sleep 1
     [ConsoleCapture]::GetWindowRect($h,[ref]$r) | Out-Null
     Write-Host "Console rectangle $($r.left), $($r.top), $($r.right), $($r.bottom)"
+    if ($r.right -le $r.left -or $r.bottom -le $r.top) {Write-Warning 'Windows runner has no interactive desktop';return}
     $bmp = [Drawing.Bitmap]::new([int]($r.right-$r.left),[int]($r.bottom-$r.top))
     $g = [Drawing.Graphics]::FromImage($bmp)
     $dc = $g.GetHdc()
