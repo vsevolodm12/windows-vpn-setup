@@ -1,0 +1,11 @@
+*.exe
+*.zip
+*.key
+*.log
+*.bin
+*.txt
+*.local
+*.json
+local/
+assets/
+private/
