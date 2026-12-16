@@ -29,6 +29,11 @@ func clientForm(path, kind, action, secret string) string {
 	cmd := exec.CommandContext(ctx, nativePS(), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", identifyClient+"\n"+action)
 	cmd.Env = append(os.Environ(), "VPN_APP_PATH="+path, "VPN_APP_KIND="+kind)
 	cmd.Stdin = strings.NewReader(secret + "\r\n")
+	if secret == "http://127.0.0.1:39733/demo" || secret == "11111111-2222-4333-8444-555555555555" {
+		if os.Getenv("GITHUB_ACTIONS") == "true" && os.Getenv("SMOKE_FORMS") == "1" {
+			cmd.Stderr = os.Stderr
+		}
+	}
 	out, e := cmd.Output()
 	if e != nil {
 		return "client-error"

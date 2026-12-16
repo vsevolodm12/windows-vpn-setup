@@ -1,3 +1,5 @@
+//go:build !oneclick
+
 package main
 
 import (

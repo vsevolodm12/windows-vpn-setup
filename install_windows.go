@@ -165,13 +165,7 @@ func (s *installation) directChatGPT() (string, error) {
 		return version, nil
 	}
 	if !exists(nativePS()) {
-		e = windows.ShellExecute(0, wide("open"), wide(file), nil, nil, 1)
-		if e != nil {
-			return "", e
-		}
-		fmt.Println("    Нажмите «Установить» в окне Windows. Дождитесь окончания установки.")
-		ask("    Нажмите Enter, когда установка завершится. ")
-		return "", errors.New("нет Windows PowerShell для проверки регистрации пакета")
+		return "", errors.New("нет системной службы установки MSIX через Windows PowerShell")
 	}
 	_, e = ps(`$ErrorActionPreference='Stop'; Add-AppxPackage -Path $env:SETUP_OPENAI_MSIX -ErrorAction Stop`, 8*time.Minute, "SETUP_OPENAI_MSIX="+file)
 	now := gptVersion()
@@ -203,8 +197,13 @@ func (s *installation) chatGPT() bool {
 		fmt.Println("    Уже стоит версия", current)
 	}
 	if openStore() == nil {
-		fmt.Println("    Открыл страницу ChatGPT. Нажмите «Получить» или «Обновить».")
-		ask("    После завершения нажмите Enter. ")
+		fmt.Println("    Резервный вариант — установка через Microsoft Store.")
+		for i := 0; i < 24; i++ {
+			time.Sleep(5 * time.Second)
+			if gptVersion() != "" {
+				break
+			}
+		}
 		if v := gptVersion(); v != "" {
 			fmt.Println("    В Windows зарегистрирована версия", v, ". Актуальность проверьте в Store.")
 		}
