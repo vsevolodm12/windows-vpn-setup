@@ -12,7 +12,7 @@ public class Snapshot {
 '@
 mkdir shots | Out-Null
 function State($name) {
- $p=Get-Process $name -EA SilentlyContinue | Where-Object {$_.MainWindowHandle} | Select-Object -First 1
+ $p=Get-Process $name -EA SilentlyContinue | Where-Object {$_.MainWindowHandle -ne [IntPtr]::Zero} | Select-Object -First 1
  if (!$p) {Write-Host "No window for $name";return}
  $h=$p.MainWindowHandle
  Write-Host "App $name $h"

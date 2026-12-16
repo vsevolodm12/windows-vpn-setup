@@ -13,7 +13,7 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $name=[IO.Path]::GetFileNameWithoutExtension($path)
 function OwnWindow {
- $p=Get-Process -Name $name -EA SilentlyContinue | Where-Object { $_.MainWindowHandle -and $_.Path -eq $path } | Select-Object -First 1
+ $p=Get-Process -Name $name -EA SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Path -eq $path } | Select-Object -First 1
  if ($p) {return $p}
 }
 $p=OwnWindow
@@ -22,10 +22,13 @@ if (!$p) {
  for ($i=0;$i -lt 80;$i++) {
   Start-Sleep -Milliseconds 400
   $p=OwnWindow
-  if ($p) {break}
+  if ($p -and $p.MainWindowHandle -ne [IntPtr]::Zero) {break}
  }
 }
-if (!$p) {return 'no-window'}
+if (!$p -or $p.MainWindowHandle -eq [IntPtr]::Zero) {return 'no-window'}
+Start-Sleep -Milliseconds 1800
+$p=OwnWindow
+if (!$p -or $p.MainWindowHandle -eq [IntPtr]::Zero) {return 'no-window'}
 $h=$p.MainWindowHandle
 $root=[Windows.Automation.AutomationElement]::FromHandle($h)
 function SameWindow {
