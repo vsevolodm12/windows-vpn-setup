@@ -6,6 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
+  chatgpt:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Test Microsoft signed ChatGPT package on a clean Windows image
+        if: always()
+        env:
+          SMOKE_CHATGPT: '1'
+        run: go test -v -timeout 12m -count=1 -run '^TestNativeMSIX$' .
+      - name: Open ChatGPT and verify a responsive window
+        shell: powershell
+        run: ./tests/window.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: chatgpt
+          path: 'shots/ChatGPT.png'
+          if-no-files-found: error
+          retention-days: 1
   smoke:
     runs-on: windows-2025
     timeout-minutes: 18
@@ -28,11 +53,6 @@ jobs:
         if: always()
         shell: pwsh
         run: ./tests/vendor.ps1
-      - name: Test Microsoft signed ChatGPT package without opening the app
-        if: always()
-        env:
-          SMOKE_CHATGPT: '1'
-        run: go test -v -timeout 12m -count=1 -run '^TestNativeMSIX$' .
       - name: Validate Sota input and Happ import with a loopback-only fixture
         env:
           SMOKE_FORMS: '1'
