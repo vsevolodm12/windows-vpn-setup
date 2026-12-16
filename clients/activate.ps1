@@ -1,0 +1,32 @@
+# The parent supplies one credential via the private stdin pipe. Never echo it.
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$secret=[Console]::ReadLine()
+$mode=$env:VPN_APP_KIND
+$path=$env:VPN_APP_PATH
+$expected = if ($mode -eq 'happ') {'Flyfrog LLC'} else {'Cat Connect Oy'}
+$sig=Get-AuthenticodeSignature -LiteralPath $path
+if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne $expected) {return 'untrusted'}
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$name=[IO.Path]::GetFileNameWithoutExtension($path)
+function OwnWindow {
+ $p=Get-Process -Name $name -EA SilentlyContinue | Where-Object { $_.MainWindowHandle -and $_.Path -eq $path } | Select-Object -First 1
+ if ($p) {return $p}
+}
+$p=OwnWindow
+if (!$p) {
+ Start-Process -FilePath $path -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
+ for ($i=0;$i -lt 80;$i++) {
+  Start-Sleep -Milliseconds 400
+  $p=OwnWindow
+  if ($p) {break}
+ }
+}
+if (!$p) {return 'no-window'}
+$h=$p.MainWindowHandle
+$root=[Windows.Automation.AutomationElement]::FromHandle($h)
+function SameWindow {
+ $p.Refresh()
+ return (!$p.HasExited -and $p.MainWindowHandle -eq $h -and $p.Path -eq $path -and $root.Current.ProcessId -eq $p.Id)
+}
+if (!(SameWindow)) {return 'no-window'}
