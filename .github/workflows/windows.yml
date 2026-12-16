@@ -1,35 +1,68 @@
-name: One-click Windows verification
-on: push
+name: Windows setup checks
+on:
+  push:
+    branches: [main, oneclick-20261216]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  clients:
+  smoke:
     runs-on: windows-2025
-    timeout-minutes: 7
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.27.5"
+          go-version: '1.27.5'
           cache: false
-      - name: Install official x64 clients on an empty test machine
+      - name: Compile and test
         run: |
-          $compile = Start-Process go -ArgumentList 'test -tags oneclick -c -o client-test.exe .' -PassThru
-          $code = Get-Content tests/vendor.ps1 | Where-Object { $_ -notmatch 'arm64|vc_redist' }
-          $stop = [Array]::IndexOf($code, ($code | Where-Object { $_ -match '^\$env:SMOKE_FILE' }))
-          & ([scriptblock]::Create(($code[0..($stop-1)] -join "`n") + "`n" + 'Get-ChildItem "$root\*.exe" | ForEach-Object { $p=Start-Process -FilePath $_.FullName -ArgumentList "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -PassThru -Wait; if ($p.ExitCode -ne 0) {throw "Install failed"} }'))
-          $compile.WaitForExit()
-          if ($compile.ExitCode) {throw "Go build failed"}
-      - name: Inspect client controls without activating an account
+          go vet ./...
+          go vet -tags oneclick ./...
+          go build -tags oneclick -trimpath -buildvcs=false -ldflags '-s -w' -o PersonalStub.exe .
+          go build -trimpath -buildvcs=false -ldflags '-s -w' -o Start-VPN.exe .
+          go test -v -count=1 ./...
+      - name: Verify and install both VPN clients on Windows x64
+        if: always()
+        shell: pwsh
+        run: ./tests/vendor.ps1
+      - name: Test Microsoft signed ChatGPT package without opening the app
+        if: always()
+        env:
+          SMOKE_CHATGPT: '1'
+        run: go test -v -timeout 12m -count=1 -run '^TestNativeMSIX$' .
+      - name: Validate Sota input and Happ import with a loopback-only fixture
         env:
           SMOKE_FORMS: '1'
-        run: ./client-test.exe '-test.v' '-test.run' '^TestFreshForms$'
+        run: go test -tags oneclick -count=1 -v -run '^TestFreshForms$' .
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: fresh
           path: 'shots/*.png'
+          if-no-files-found: warn
+          retention-days: 1
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Verify published CMD and generated command with synthetic data
+        run: python tests/check_launcher.py
+      - name: Capture the launch menu with a non-secret fixture
+        shell: pwsh
+        run: ./tests/screenshot.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: console
+          path: console.png
           if-no-files-found: warn
           retention-days: 1

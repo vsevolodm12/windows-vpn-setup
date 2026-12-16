@@ -9,3 +9,6 @@
 local/
 assets/
 private/
+
+__pycache__/
+*.pyc

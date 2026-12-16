@@ -27,14 +27,14 @@ def seal(data, pin):
     key = hashlib.pbkdf2_hmac("sha256", pin.replace("-", "").encode("ascii"), salt, 600000)
     return header + nonce + AESGCM(key).encrypt(nonce, data, header)
 
-def package(stub, assets, dest, vault):
+def package(stub, assets, dest, vault, marker=b"Windows-VPN-Setup/1"):
     for name, digest in FILES.items():
         if checksum(assets / name) != digest:
             raise ValueError(f"{name}: unexpected SHA-256")
     with dest.open("xb") as f, stub.open("rb") as src:
         shutil.copyfileobj(src, f)
         with zipfile.ZipFile(f, mode="w", compression=zipfile.ZIP_STORED) as z:
-            z.comment = b"Windows-VPN-Setup/1"
+            z.comment = marker
             for name in FILES:
                 z.write(assets / name, name)
             z.writestr("Profiles.dat", vault)
