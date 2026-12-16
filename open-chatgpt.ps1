@@ -34,10 +34,15 @@ public static class ChatWindow {
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int cmd);
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+ [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int width,int height,uint flags);
 }
 '@
                     $h = $q.MainWindowHandle
                     if ([ChatWindow]::IsIconic($h)) { [void][ChatWindow]::ShowWindowAsync($h,9) }
+                    if ([ChatWindow]::MonitorFromWindow($h,0) -eq [IntPtr]::Zero) {
+                        [void][ChatWindow]::SetWindowPos($h,[IntPtr]::Zero,40,40,0,0,0x45)
+                    }
                     [void][ChatWindow]::SetForegroundWindow($h)
                 } catch {}
                 return $true

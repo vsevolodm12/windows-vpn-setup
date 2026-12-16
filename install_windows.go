@@ -161,8 +161,8 @@ func (s *installation) directChatGPT() (string, error) {
 		return "", e
 	}
 	fmt.Println("    Пакет OpenAI", version)
-	if gptVersion() == version {
-		return version, nil
+	if current := gptVersion(); current == version || newer(current, version) {
+		return current, nil
 	}
 	if !exists(nativePS()) {
 		return "", errors.New("нет системной службы установки MSIX через Windows PowerShell")
@@ -178,36 +178,35 @@ func (s *installation) directChatGPT() (string, error) {
 	return "", errors.New("Windows не подтвердила регистрацию новой версии")
 }
 func (s *installation) chatGPT() bool {
-	fmt.Println("\n[4/4] ChatGPT  ·  последняя версия для Windows")
+	fmt.Println("    Проверяю обновление ChatGPT через Microsoft Store.")
 	if e := winget(); e == nil {
 		if v := gptVersion(); v != "" {
-			fmt.Println("    Установлено и проверено. ChatGPT", v)
-			return true
+			fmt.Println("    Версия из Microsoft Store", v)
+			return openChatGPT(false)
 		}
 	} else {
 		fmt.Println("    Microsoft Store через WinGet —", e)
 	}
 	v, e := s.directChatGPT()
 	if e == nil && v != "" {
-		fmt.Println("    Установлено и проверено. ChatGPT", v)
-		return true
+		fmt.Println("    В Windows зарегистрирована версия", v)
+		return openChatGPT(false)
 	}
 	fmt.Println("    Не удалось подтвердить обновление.", e)
 	if current := gptVersion(); current != "" {
-		fmt.Println("    Уже стоит версия", current)
+		fmt.Println("    Пробую открыть установленную версию", current)
+		openChatGPT(false)
+		return false
 	}
 	if openStore() == nil {
 		fmt.Println("    Резервный вариант — установка через Microsoft Store.")
 		for i := 0; i < 24; i++ {
 			time.Sleep(5 * time.Second)
 			if gptVersion() != "" {
-				break
+				return openChatGPT(false)
 			}
 		}
-		if v := gptVersion(); v != "" {
-			fmt.Println("    В Windows зарегистрирована версия", v, ". Актуальность проверьте в Store.")
-		}
 	}
-	fmt.Println("    Ручная загрузка  https://apps.microsoft.com/detail/" + strings.ToLower(productID))
+	fmt.Println("    Страница ChatGPT  https://apps.microsoft.com/detail/" + strings.ToLower(productID))
 	return false
 }

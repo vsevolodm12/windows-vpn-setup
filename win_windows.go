@@ -137,6 +137,7 @@ func ps(script string, timeout time.Duration, env ...string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, nativePS(), "-NoLogo", "-NonInteractive", "-NoProfile", "-Command", script)
 	cmd.Env = append(os.Environ(), env...)
+	cmd.WaitDelay = 3 * time.Second
 	b, e := cmd.Output()
 	return strings.TrimSpace(string(b)), e
 }

@@ -1,4 +1,4 @@
-//go:build !oneclick
+//go:build !oneclick && !repair
 
 package main
 

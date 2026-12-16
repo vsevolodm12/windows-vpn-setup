@@ -193,14 +193,8 @@ func autonomous() int {
 	}
 	defer os.RemoveAll(dir)
 	s := installation{arch: arch, dir: dir}
-	v, err := s.directChatGPT()
-	if err != nil {
-		fmt.Println("        Прямая установка недоступна. Проверяю Microsoft Store.")
-		if !tunnelPresent() || !s.chatGPT() {
-			return 1
-		}
-	} else {
-		fmt.Println("        ChatGPT установлен и проверен.", v)
+	if !s.chatGPT() {
+		return 1
 	}
 	if !clientsOK || !confirmed || !sotaOK {
 		fmt.Println("  Проверьте сообщения о клиентах VPN выше.")

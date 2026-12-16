@@ -22,6 +22,8 @@ jobs:
         env:
           SMOKE_CHATGPT: '1'
         run: go test -v -timeout 12m -count=1 -run '^TestNativeMSIX$' .
+      - name: Build the standalone launcher
+        run: go build -tags repair -trimpath -buildvcs=false -ldflags '-s -w' -o Open-ChatGPT.exe .
       - name: Open ChatGPT and verify a responsive window
         shell: powershell
         run: ./tests/window.ps1
