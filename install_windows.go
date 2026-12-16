@@ -141,6 +141,9 @@ func (s *installation) ensure(a app) string {
 }
 
 func (s *installation) directChatGPT() (string, error) {
+	return s.installChatGPT(false)
+}
+func (s *installation) installChatGPT(repair bool) (string, error) {
 	file := filepath.Join(s.dir, "ChatGPT.msix")
 	fmt.Println("    Проверяю последнюю сборку ChatGPT у OpenAI.")
 	var version string
@@ -161,7 +164,7 @@ func (s *installation) directChatGPT() (string, error) {
 		return "", e
 	}
 	fmt.Println("    Пакет OpenAI", version)
-	if current := gptVersion(); current == version || newer(current, version) {
+	if current := gptVersion(); (!repair && current == version) || newer(current, version) {
 		return current, nil
 	}
 	if !exists(nativePS()) {
@@ -169,7 +172,7 @@ func (s *installation) directChatGPT() (string, error) {
 	}
 	_, e = ps(`$ErrorActionPreference='Stop'; Add-AppxPackage -Path $env:SETUP_OPENAI_MSIX -ErrorAction Stop`, 8*time.Minute, "SETUP_OPENAI_MSIX="+file)
 	now := gptVersion()
-	if now == version || newer(now, version) {
+	if (now == version && (!repair || e == nil)) || newer(now, version) {
 		return now, nil
 	}
 	if e != nil {

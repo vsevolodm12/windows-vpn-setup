@@ -56,7 +56,7 @@ function Start-Client([string]$target) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.UseShellExecute = $true
     $info.FileName = $target
-    $info.WorkingDirectory = Split-Path -Parent $exe
+    if ($target -eq $exe) { $info.WorkingDirectory = Split-Path -Parent $exe }
     [void][System.Diagnostics.Process]::Start($info)
 }
 function Error-Code($problem) {
@@ -67,12 +67,18 @@ function Error-Code($problem) {
 }
 function Open-Client {
     $pkg = Get-Client
+    if (!$pkg -or !$pkg.InstallLocation) {
+        try {
+            Add-AppxPackage -RegisterByFamilyName -MainPackage 'OpenAI.Codex_2p2nqsd0c76g0' -ErrorAction Stop
+            $pkg = Get-Client
+            'registered'
+        } catch { 'register=' + (Error-Code $_) }
+    }
     if (!$pkg) { 'missing'; return }
     'version=' + $pkg.Version
     if (!$pkg.InstallLocation) { 'no-path'; return }
     $exe = Join-Path $pkg.InstallLocation 'app\ChatGPT.exe'
     $manifest = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
-    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { 'missing-exe'; return }
     $aumid = 'shell:AppsFolder\' + $pkg.PackageFamilyName + '!App'
     if ((Find-Window) -and (Wait-Window 1)) { 'open=existing'; return }
     try {
@@ -87,6 +93,7 @@ function Open-Client {
             if (Wait-Window 14) { 'open=register'; return }
         } catch { 'register=' + (Error-Code $_) }
     }
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf -ErrorAction SilentlyContinue)) { 'missing-exe'; return }
     try {
         Start-Client $exe
         if (Wait-Window 20) { 'open=direct'; return }

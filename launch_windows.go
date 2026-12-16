@@ -65,6 +65,31 @@ func saveDiagnostic(details string) {
 	}
 }
 
+func restorePackage() bool {
+	fmt.Println("  Восстанавливаю ChatGPT через Microsoft Store.")
+	if winget() == nil && gptVersion() != "" {
+		return true
+	}
+	if !tunnelPresent() {
+		return false
+	}
+	arch, _, err := nativeArch()
+	if err != nil {
+		return false
+	}
+	tmp, err := os.MkdirTemp("", "ChatGPT-Restore-")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(tmp)
+	s := installation{dir: tmp, arch: arch}
+	if _, err = s.installChatGPT(true); err != nil {
+		fmt.Println("  Не удалось восстановить пакет OpenAI.", err)
+		return false
+	}
+	return true
+}
+
 func openChatGPT(allowStore bool) bool {
 	fmt.Println("  Открываю ChatGPT и проверяю, что окно отвечает.")
 	state, details := checkChatWindow()
@@ -73,15 +98,14 @@ func openChatGPT(allowStore bool) bool {
 		return true
 	}
 	if allowStore && (state == "missing" || state == "missing-exe" || state == "no-path" || state == "stopped") && tunnelPresent() {
-		fmt.Println("  Проверяю обновление через Microsoft Store.")
-		if winget() == nil {
+		if restorePackage() {
 			var next string
 			state, next = checkChatWindow()
 			if state == "open" {
 				fmt.Println("  Окно ChatGPT открылось и отвечает.")
 				return true
 			}
-			details += "\r\nStore\r\n" + next
+			details += "\r\nRestore\r\n" + next
 		}
 	}
 	fmt.Println("  Не удалось подтвердить запуск ChatGPT.")

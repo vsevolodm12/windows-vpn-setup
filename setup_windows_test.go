@@ -73,7 +73,14 @@ func TestNativeMSIX(t *testing.T) {
 		t.Skip("requires disposable Windows runner")
 	}
 	s := installation{dir: t.TempDir(), arch: "x64"}
-	v, e := s.directChatGPT()
+	if gptVersion() == "" {
+		state, info := checkChatWindow()
+		t.Log("Clean Windows before restore", state, info)
+		if state != "missing" {
+			t.Fatal("Expected missing package on clean machine")
+		}
+	}
+	v, e := s.installChatGPT(true)
 	if e != nil {
 		t.Fatal(e)
 	}
