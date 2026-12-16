@@ -11,13 +11,16 @@ public class ConsoleCapture {
   [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr graphics, int flags);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr prev, int x, int y, int w, int height, int flags);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool UpdateWindow(IntPtr h);
   public struct RECT {public int left,top,right,bottom;}
 }
 '@
 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.flavor=offline' -o Menu.exe .
 if ($LASTEXITCODE) {throw 'Build failed'}
 python -c "import zipfile; f=zipfile.ZipFile('Menu.exe','a'); f.comment=b'Windows-VPN-Setup/1'; f.writestr('Profiles.dat',bytes(64)); f.close()"
-$p = Start-Process -FilePath "$PWD\Menu.exe" -WindowStyle Normal -PassThru
+$p = Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList "$PWD\Menu.exe" -WindowStyle Normal -PassThru
 try {
     Start-Sleep 3
     $p.Refresh()
@@ -29,7 +32,14 @@ try {
     }
     $r = New-Object ConsoleCapture+RECT
     if (!$h -or ![ConsoleCapture]::GetWindowRect($h, [ref]$r)) {throw 'No window'}
-    $bmp = [Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top)
+    Write-Host "Initial rectangle $($r.left), $($r.top), $($r.right), $($r.bottom)"
+    [ConsoleCapture]::ShowWindow($h,5) | Out-Null
+    [ConsoleCapture]::SetWindowPos($h,[IntPtr]::Zero,0,0,900,410,68) | Out-Null
+    [ConsoleCapture]::UpdateWindow($h) | Out-Null
+    Start-Sleep 1
+    [ConsoleCapture]::GetWindowRect($h,[ref]$r) | Out-Null
+    Write-Host "Console rectangle $($r.left), $($r.top), $($r.right), $($r.bottom)"
+    $bmp = [Drawing.Bitmap]::new([int]($r.right-$r.left),[int]($r.bottom-$r.top))
     $g = [Drawing.Graphics]::FromImage($bmp)
     $dc = $g.GetHdc()
     $ok = [ConsoleCapture]::PrintWindow($h,$dc,2)

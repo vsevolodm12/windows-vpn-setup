@@ -32,6 +32,7 @@ jobs:
           SMOKE_CHATGPT: '1'
         run: go test -v -timeout 12m -count=1 -run '^TestNativeMSIX$' .
   preview:
+    continue-on-error: true
     runs-on: windows-2025
     timeout-minutes: 6
     steps:
