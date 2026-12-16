@@ -1,6 +1,9 @@
 # The parent supplies one credential via the private stdin pipe. Never echo it.
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
+# Desktop PowerShell must not inherit same-named PowerShell 7 modules.
+$env:PSModulePath=$PSHOME+'\Modules'
+Import-Module ($PSHOME+'\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop
 $secret=[Console]::ReadLine()
 $mode=$env:VPN_APP_KIND
 $path=$env:VPN_APP_PATH

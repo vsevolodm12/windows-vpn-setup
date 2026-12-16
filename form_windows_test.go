@@ -51,7 +51,7 @@ func TestFreshForms(t *testing.T) {
 	} else {
 		t.Log("Windows tunnel active")
 	}
-	if e := exec.Command(nativePS(), "-NoProfile", "-NonInteractive", "-Command", "& {"+snapshotScript+"}").Run(); e != nil {
+	if e := exec.Command(nativePS(), "-NoProfile", "-NonInteractive", "-Command", "& {"+"$env:PSModulePath=$PSHOME+'\\Modules';"+snapshotScript+"}").Run(); e != nil {
 		t.Error("screenshots", e)
 	}
 }
