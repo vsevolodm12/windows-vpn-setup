@@ -68,8 +68,23 @@ if ($v) {
 }
 State SotaVPN
 State Happ
+$hh="$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe"
+function Report {
+ Get-NetAdapter | Where-Object {$_.Name -match 'Happ|Tun|vpn|xray'} | ForEach-Object { Write-Host "testresult adapter $($_.Name) $($_.Status)" }
+ Write-Host "testresult processes: $((Get-Process happ*,xray*,sing-box* -EA SilentlyContinue).Name -join ',')"
+ Get-Content "$env:LOCALAPPDATA\Happ\logs\subscription_log.txt" -Tail 10 -EA SilentlyContinue | ForEach-Object { Write-Host "testresult log $_" }
+}
+Report
+Start-Process $hh -ArgumentList 'happ://connect'
+Start-Sleep 8
+Report
+Move-Item shots/Happ.png shots/Happ1.png
+State Happ
+Start-Process $hh -ArgumentList 'happ://disconnect'
+Start-Sleep 3
 Write-Host "Imported $(Test-Path imported.ok)"
 Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Filter '*Happ*' | Select-Object FullName
 Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Recurse -Filter '*subscription*' -ErrorAction SilentlyContinue | Where-Object {$_.FullName -match 'Happ'} | ForEach-Object {Write-Host $_.FullName}
 Write-Host "testresult Sota signed: $((Get-AuthenticodeSignature "$env:ProgramFiles\SotaConnect\SotaVPN.exe").Status) Happ signed: $((Get-AuthenticodeSignature "$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe").Status)"
+foreach($f in $hh,"$env:ProgramFiles\SotaConnect\SotaVPN.exe"){Write-Host "testresult signer $((Get-AuthenticodeSignature $f).SignerCertificate.GetNameInfo('SimpleName',$false))"}
 exit 0
