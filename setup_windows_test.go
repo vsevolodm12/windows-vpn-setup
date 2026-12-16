@@ -54,6 +54,19 @@ func TestNativeClipboard(t *testing.T) {
 	if v, e := ps(`Get-Clipboard -Raw`, 20*time.Second); e != nil || v != "" {
 		t.Fatal("clipboard was not cleared", e)
 	}
+	old, e := putClip("previous value")
+	if e != nil {
+		t.Fatal(e)
+	}
+	next, e := putClip("new content")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer clearClip(next)
+	clearClip(old)
+	if v, e := ps(`Get-Clipboard -Raw`, 20*time.Second); e != nil || v != "new content" {
+		t.Fatal("old timer cleared a newer clipboard", e)
+	}
 }
 func TestNativeMSIX(t *testing.T) {
 	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("SMOKE_CHATGPT") != "1" {

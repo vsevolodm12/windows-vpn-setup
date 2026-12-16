@@ -84,7 +84,7 @@ func profileName(i int, p profile) string {
 	return name
 }
 
-var lastCopy uintptr
+var lastCopy clipMarker
 
 func copyKey(value string) {
 	seq, e := putClip(value)
@@ -107,7 +107,7 @@ func keyMenu(k *credentials) {
 			fmt.Printf("  %-3d %s\n", i+2, profileName(i, p))
 		}
 		fmt.Println("  +   Показать всё на экране")
-		fmt.Println("  0   Назад")
+		fmt.Println("  0   Закрыть меню")
 		a := ask("  > ")
 		if a == "" || a == "0" {
 			return

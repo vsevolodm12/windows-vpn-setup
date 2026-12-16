@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net"
@@ -185,9 +186,18 @@ func setData(format uintptr, b []byte) error {
 	kernel.NewProc("GlobalFree").Call(h)
 	return errors.New("не удалось скопировать")
 }
-func clipSeq() uintptr { seq, _, _ := user32.NewProc("GetClipboardSequenceNumber").Call(); return seq }
-func putClip(value string) (uintptr, error) {
-	var seq uintptr
+
+// A random private marker avoids relying on the sequence number, which changes
+// when Windows synthesizes extra formats after CloseClipboard.
+type clipMarker [16]byte
+
+func markerFormat() uintptr {
+	id, _, _ := user32.NewProc("RegisterClipboardFormatW").Call(uintptr(unsafe.Pointer(wide("WindowsVPNSetup.Owner.1"))))
+	return id
+}
+func putClip(value string) (clipMarker, error) {
+	var marker clipMarker
+	rand.Read(marker[:])
 	err := withClipboard(func() error {
 		v, e := syscall.UTF16FromString(value)
 		if e != nil {
@@ -202,23 +212,45 @@ func putClip(value string) (uintptr, error) {
 				return errors.New("не удалось отключить синхронизацию буфера")
 			}
 		}
+		if id := markerFormat(); id == 0 || setData(id, marker[:]) != nil {
+			return errors.New("метка буфера недоступна")
+		}
 		if e = setData(13, unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*2)); e != nil {
 			return e
 		}
-		seq = clipSeq()
 		return nil
 	})
-	return seq, err
+	return marker, err
 }
-func clearClip(seq uintptr) {
-	if seq != 0 {
-		_ = withClipboard(func() error {
-			if clipSeq() == seq {
-				user32.NewProc("EmptyClipboard").Call()
-			}
-			return nil
-		})
+func clearClip(marker clipMarker) {
+	if marker == (clipMarker{}) {
+		return
 	}
+	_ = withClipboard(func() error {
+		id := markerFormat()
+		if id == 0 {
+			return nil
+		}
+		h, _, _ := user32.NewProc("GetClipboardData").Call(id)
+		if h == 0 {
+			return nil
+		}
+		n, _, _ := kernel.NewProc("GlobalSize").Call(h)
+		if n < uintptr(len(marker)) {
+			return nil
+		}
+		p, _, _ := kernel.NewProc("GlobalLock").Call(h)
+		if p == 0 {
+			return nil
+		}
+		var current clipMarker
+		windows.NewLazySystemDLL("ntdll.dll").NewProc("RtlMoveMemory").Call(uintptr(unsafe.Pointer(&current[0])), p, uintptr(len(current)))
+		kernel.NewProc("GlobalUnlock").Call(h)
+		if current == marker {
+			user32.NewProc("EmptyClipboard").Call()
+		}
+		return nil
+	})
 }
 
 func tunnelPresent() bool {
