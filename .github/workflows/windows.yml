@@ -42,6 +42,8 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
+      - name: Verify published CMD and generated command with synthetic data
+        run: python tests/check_launcher.py
       - name: Capture the launch menu with a non-secret fixture
         shell: pwsh
         run: ./tests/screenshot.ps1
