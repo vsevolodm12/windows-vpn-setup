@@ -25,7 +25,7 @@ jobs:
       - name: Inspect client controls without activating an account
         env:
           SMOKE_FORMS: '1'
-        run: ./client-test.exe -test.v -test.run '^TestFreshForms$'
+        run: ./client-test.exe '-test.v' '-test.run' '^TestFreshForms$'
       - uses: actions/upload-artifact@v6
         if: always()
         with:
