@@ -4,6 +4,12 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public class Snapshot {
+ [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr root,IntPtr other,string cls,string name);
+ [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,IntPtr l);
+ [DllImport("oleacc.dll")] public static extern int AccessibleObjectFromWindow(IntPtr h, uint obj, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object a);
+ public static void Access(IntPtr h){object a;var guid=new Guid("618736e0-3c3d-11cf-810c-00aa00389b71");Console.WriteLine(AccessibleObjectFromWindow(h,0xfffffffc,ref guid,out a));}
+ public static void Click(IntPtr h,int x,int y){IntPtr l=(IntPtr)(x+(y<<16));SendMessage(h,512,IntPtr.Zero,l);SendMessage(h,513,(IntPtr)1,l);SendMessage(h,514,IntPtr.Zero,l);}
+ public static void TypeText(IntPtr h,string text){foreach(char c in text)SendMessage(h,258,(IntPtr)c,(IntPtr)1);}
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr graphics, int flags);
  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
@@ -35,9 +41,25 @@ function State($name) {
  $g.Dispose();$bmp.Dispose()
 }
 Get-ChildItem Registry::HKEY_CLASSES_ROOT | Where-Object {$_.PSChildName -match 'sota|catconnect|happ'} | ForEach-Object {Write-Host $_.PSChildName}
+(Get-Item 'Registry::HKEY_CLASSES_ROOT\sota\shell\open\command').GetValue('')
+Start-Process python.exe -ArgumentList 'tests/local_fixture.py'
 Start-Process "$env:ProgramFiles\SotaConnect\SotaVPN.exe"
 Start-Process "$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe"
-Start-Sleep 9
+Start-Sleep 8
+$h=(Get-Process SotaVPN | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle
+$v=[Snapshot]::FindWindowEx($h,[IntPtr]::Zero,'FLUTTERVIEW',$null)
+Write-Host "flutter child $v"
+[Snapshot]::Access($v)
+Start-Process "$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe" -ArgumentList 'happ://add/http://127.0.0.1:39733/demo'
+Start-Sleep 2
+if ($v) {
+ [Snapshot]::Click($v,80,219)
+ Start-Sleep 1
+ [Snapshot]::TypeText($v,'11111111-2222-4333-8444-555555555555')
+}
 State SotaVPN
 State Happ
-Get-Process | Where-Object {$_.Name -match '^Happ|^Sota|^kitten'} | Format-Table Name,MainWindowTitle,MainWindowHandle
+Write-Host "Imported $(Test-Path imported.ok)"
+Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Filter '*Happ*' | Select-Object FullName
+Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Recurse -Filter 'subscription_log.txt' -ErrorAction SilentlyContinue | Select-Object FullName
+exit 0
