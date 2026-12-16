@@ -47,11 +47,20 @@ Start-Process "$env:ProgramFiles\SotaConnect\SotaVPN.exe"
 Start-Process "$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe"
 Start-Sleep 8
 $h=(Get-Process SotaVPN | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle
-$v=[Snapshot]::FindWindowEx($h,[IntPtr]::Zero,'FLUTTERVIEW',$null)
+$root=[Windows.Automation.AutomationElement]::FromHandle($h)
+$v=[IntPtr]$root.FindFirst([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition).Current.NativeWindowHandle
 Write-Host "flutter child $v"
 [Snapshot]::Access($v)
-Start-Process "$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe" -ArgumentList 'happ://add/http://127.0.0.1:39733/demo'
-Start-Sleep 2
+$main=[Windows.Automation.AutomationElement]::FromHandle((Get-Process Happ | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle)
+$all=$main.FindAll([Windows.Automation.TreeScope]::Subtree,[Windows.Automation.Condition]::TrueCondition)
+$edit=$all | Where-Object {$_.Current.AutomationId -like '*.StartDialog.TextField*'} | Select-Object -First 1
+$button=$all | Where-Object {$_.Current.AutomationId -like '*.StartDialog.Button*'} | Select-Object -First 1
+$value=$edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+$value.SetValue('http://127.0.0.1:39733/demo')
+Start-Sleep 1
+Write-Host "testresult set $($value.Current.Value) enabled $($button.Current.IsEnabled)"
+if ($button.Current.IsEnabled) {$button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()}
+Start-Sleep 1
 if ($v) {
  [Snapshot]::Click($v,80,219)
  Start-Sleep 1
@@ -61,5 +70,6 @@ State SotaVPN
 State Happ
 Write-Host "Imported $(Test-Path imported.ok)"
 Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Filter '*Happ*' | Select-Object FullName
-Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Recurse -Filter 'subscription_log.txt' -ErrorAction SilentlyContinue | Select-Object FullName
+Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Recurse -Filter '*subscription*' -ErrorAction SilentlyContinue | Where-Object {$_.FullName -match 'Happ'} | ForEach-Object {Write-Host $_.FullName}
+Write-Host "testresult Sota signed: $((Get-AuthenticodeSignature "$env:ProgramFiles\SotaConnect\SotaVPN.exe").Status) Happ signed: $((Get-AuthenticodeSignature "$env:ProgramFiles\FlyFrogLLC\Happ\Happ.exe").Status)"
 exit 0
